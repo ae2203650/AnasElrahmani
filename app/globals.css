@@ -148,6 +148,31 @@ a {
   justify-content: center;
   flex-direction: column;
   gap: 20px;
+  /* FAILSAFE: pure-CSS dismissal.
+     The loader is normally removed by the GSAP timeline (~2.5s). If the JS
+     bundle never runs (old mobile browser that cannot parse the modern build,
+     a content blocker, a chunk that failed to download) that timeline never
+     fires and the overlay would trap the user on the splash screen forever.
+     This keyframe runs without any JS and lands on exactly the same end state
+     the GSAP timeline produces, so it is invisible when JS does work. */
+  animation: loader-failsafe .01s linear 3.2s forwards;
+}
+
+@keyframes loader-failsafe {
+  to {
+    transform: translateY(-100%);
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+
+/* A user who asked for reduced motion gets no CSS animations at all in some
+   engines, so keep an equivalent escape hatch for them. */
+@media (prefers-reduced-motion: reduce) {
+  .loader {
+    animation-duration: .01s;
+    animation-delay: 3.2s;
+  }
 }
 
 .loader-text {

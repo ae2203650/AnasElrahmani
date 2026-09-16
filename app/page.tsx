@@ -142,19 +142,32 @@ export default function Portfolio() {
   }, []);
 
   /* ---- LOADER ---- */
+  const dismissLoader = useCallback(() => {
+    const ld = loaderRef.current; if (!ld) return;
+    ld.style.pointerEvents = "none";
+    ld.style.visibility = "hidden";
+  }, []);
+
   const playLoader = useCallback(() => {
     const ld = loaderRef.current; if (!ld) return;
+
+    /* If hydration only happened after the CSS failsafe already swept the
+       loader away (slow network, slow device), don't replay the intro on top
+       of a page the visitor is already looking at. */
+    const elapsed = typeof performance !== "undefined" ? performance.now() : 0;
+    if (elapsed > 2800) { dismissLoader(); playHero(); return; }
+
     const inner = ld.querySelector(".loader-inner") as HTMLElement;
     const line = ld.querySelector(".loader-line") as HTMLElement;
     const tl = gsap.timeline({
-      onComplete: () => { if (ld) ld.style.pointerEvents = "none"; playHero(); },
+      onComplete: () => { dismissLoader(); playHero(); },
     });
     tl.from(inner, { y: "110%", duration: .7, ease: "power3.out" })
       .to(line, { scaleX: 1, duration: .5, ease: "power2.inOut" }, "-=.3")
       .to(inner, { y: "-110%", duration: .6, ease: "power3.in", delay: .3 })
       .to(line, { opacity: 0, duration: .25 }, "-=.4")
       .to(ld, { yPercent: -100, duration: .85, ease: "power3.inOut" }, "-=.15");
-  }, []);
+  }, [dismissLoader]);
 
   const playHero = () => {
     const tl = gsap.timeline();
@@ -434,11 +447,16 @@ export default function Portfolio() {
     const cN = initNav();
     playLoader();
     const t = setTimeout(() => { initScroll(); ScrollTrigger.refresh(); }, 2600);
+    /* Second failsafe: GSAP drives the loader off screen with requestAnimationFrame,
+       which mobile browsers pause in a backgrounded tab and throttle hard in low
+       power mode. If the timeline hasn't finished by now, take the overlay down
+       anyway so the page is never unreachable. */
+    const escape = setTimeout(dismissLoader, 4000);
     return () => {
-      clearTimeout(t); cL?.(); cC?.(); cN?.();
+      clearTimeout(t); clearTimeout(escape); cL?.(); cC?.(); cN?.();
       ScrollTrigger.getAll().forEach(s => s.kill());
     };
-  }, [initLenis, initCursor, initNav, playLoader, initScroll]);
+  }, [initLenis, initCursor, initNav, playLoader, initScroll, dismissLoader]);
 
   return (
     <>
