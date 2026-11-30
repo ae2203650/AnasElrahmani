@@ -9,9 +9,9 @@ import ChatSection from "./components/ChatWidget";
 gsap.registerPlugin(ScrollTrigger);
 
 const MQ = [
-  "AI RESEARCHER", "DEEP LEARNING", "MULTIMODAL LLMs",
+  "MACHINE LEARNING", "COMPUTER VISION", "MULTIMODAL LLMs",
   "FULL-STACK DEVELOPER", "AWS CERTIFIED",
-  "SAMSUNG", "HBKU", "QATAR UNIVERSITY",
+  "QCRI", "SAMSUNG", "QATAR UNIVERSITY",
 ];
 
 const CERTIFICATES = [
@@ -39,37 +39,37 @@ const PROJECTS = [
   {
     num: "01",
     org: "SAMSUNG",
-    title: "Fake News Detector",
-    desc: "Designed and trained an LSTM based fake news classifier achieving 98.75% accuracy. Preprocessed a corpus of 40,000+ articles using text encoding and tokenization techniques, then iteratively fine tuned model hyperparameters to improve generalization.",
-    tags: ["LSTM", "Deep Learning", "Python"],
+    title: "Fake News Detection",
+    desc: "Samsung Innovation Campus capstone: a comparative study of ML models, built in a six person team. I co-developed and tuned the LSTM classifier in TensorFlow and Keras, which reached 99.1% accuracy on a held out test set of 40,000+ English news articles. With a teammate I implemented TF-IDF encoding that cut a 196,228 token vocabulary to 5,000 features, and the team benchmarked Random Forest, LSTM and CNN-LSTM models and prototyped a Flask web demo.",
+    tags: ["LSTM", "TensorFlow", "NLP"],
     image: "/images/samsung.png",
     metrics: [
-      { label: "Model Accuracy", value: "98.75%" },
-      { label: "Corpus Size", value: "40k+" }
+      { label: "LSTM Test Accuracy", value: "99.1%" },
+      { label: "Dataset", value: "40k+ articles" }
     ]
   },
   {
     num: "02",
-    org: "HBKU",
+    org: "QCRI · HBKU",
     title: "Multimodal LLM Research",
-    desc: "Fine tuned and evaluated multimodal LLMs including DeepSeek VL and Qwen2 VL on large scale vision language benchmarks. Optimized training pipelines and preprocessing workflows, achieving 15% improvement in model accuracy and 30% faster inference speed.",
-    tags: ["DeepSeek VL", "Qwen2 VL", "Fine Tuning"],
+    desc: "Eight week research internship at Qatar Computing Research Institute on LLMs and vision language models, supervised by Dr. Abdelkader Baggag. I built a multimodal LLM prototype for image understanding and compared prompting strategies on a self collected image set, documenting where its visual reasoning succeeded and failed. I also built a prototype that expands a single sentence into a short story and reviewed five multilingual transformer papers.",
+    tags: ["Vision Language Models", "LLMs", "Prompting"],
     image: "/images/QCRI.png",
     metrics: [
-      { label: "Model Accuracy", value: "+15%" },
-      { label: "Inference Speed", value: "30% faster" }
+      { label: "Internship", value: "8 weeks" },
+      { label: "Papers Reviewed", value: "5" }
     ]
   },
   {
     num: "03",
     org: "QATAR UNIVERSITY",
-    title: "University Management App",
-    desc: "Designed and implemented a full stack web application for managing students, instructors, and courses. Phase 1 built core features using HTML, CSS, and JavaScript with JSON based storage. Phase 2 migrated to a relational database with Prisma and Next.js, adding REST APIs and a statistics dashboard.",
-    tags: ["Next.js", "Prisma", "Full Stack"],
+    title: "Course Management Platform",
+    desc: "A full stack course registration platform built in a three person team with Next.js 14, React, Prisma ORM and SQLite, with role based access for students, instructors and administrators. Sign in is secured with JWT sessions, bcrypt password hashing and Google and GitHub OAuth, and a statistics dashboard is driven by aggregate database queries.",
+    tags: ["Next.js", "Prisma", "OAuth"],
     image: "/images/QU.png",
     metrics: [
-      { label: "Architecture", value: "Full Stack" },
-      { label: "Database", value: "Relational" }
+      { label: "User Roles", value: "3" },
+      { label: "Auth", value: "JWT + OAuth" }
     ]
   },
   {
@@ -90,12 +90,12 @@ const SKILL_CATS = [
   {
     title: "AI & Machine Learning",
     icon: <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.59 13.51 6.83 3.98m-.01-10.98-6.82 3.98" /></svg>,
-    items: ["PyTorch", "TensorFlow", "HuggingFace", "Large Language Models", "Fine Tuning", "Vision Language Models", "Computer Vision", "MLOps"],
+    items: ["PyTorch", "TensorFlow / Keras", "Hugging Face", "scikit-learn", "Large Language Models", "Computer Vision", "NLP", "Prompt Engineering"],
   },
   {
     icon: <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><polyline points="16 18 22 12 16 6" /><polyline points="8 6 2 12 8 18" /></svg>,
     title: "Web Development",
-    items: ["React", "Next.js", "Node.js", "TypeScript", "Prisma ORM", "REST APIs"],
+    items: ["React", "Next.js", "Node.js", "Prisma ORM", "SQLite", "REST APIs", "JWT & OAuth"],
   },
   {
     icon: <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><polygon points="12 2 2 7 12 12 22 7 12 2" /><polyline points="2 17 12 22 22 17" /><polyline points="2 12 12 17 22 12" /></svg>,
@@ -104,8 +104,8 @@ const SKILL_CATS = [
   },
   {
     icon: <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" /></svg>,
-    title: "Cloud & DevOps",
-    items: ["AWS (AI Practitioner Certified)", "Amazon Bedrock", "Git", "Docker", "Jupyter Notebook", "VS Code"],
+    title: "Cloud & Tools",
+    items: ["AWS (Certified AI Practitioner)", "Amazon Bedrock", "Gemini API", "Docker", "Git & GitHub", "Jupyter Notebook"],
   },
 ];
 
@@ -231,7 +231,7 @@ export default function Portfolio() {
           const target = parseFloat(el.getAttribute('data-val') || "0");
           const prefix = el.getAttribute('data-prefix') || "";
           const suffix = el.getAttribute('data-suffix') || "";
-          const isFloat = target % 1 !== 0;
+          const decimals = (el.getAttribute('data-val') || "").split(".")[1]?.length ?? 0;
           const obj = { val: 0 };
 
           gsap.to(obj, {
@@ -240,7 +240,7 @@ export default function Portfolio() {
             ease: "power2.out",
             delay: 0.3,
             onUpdate: () => {
-              el.innerHTML = prefix + obj.val.toFixed(isFloat ? 2 : 0) + suffix;
+              el.innerHTML = prefix + obj.val.toFixed(decimals) + suffix;
             }
           });
         });
@@ -538,12 +538,12 @@ export default function Portfolio() {
           <div className="about-body">
             <div className="about-section">
               <h3 className="about-subh">Who I am</h3>
-              <p>I'm Anas Elrahmani, a Computer Science student at Qatar University, graduating in 2027. I focus on AI and machine learning, not just training models, but understanding what it actually takes to make them work on real problems. The part that interests me most is where research has to become something that actually ships, where getting the engineering right matters just as much as getting the math right.</p>
+              <p>I'm Anas Elrahmani, a Computer Science student at Qatar University, graduating in 2027. I focus on machine learning, computer vision and large language models, not just training models, but understanding what it actually takes to make them work on real problems. The part that interests me most is where research has to become something that actually ships, where getting the engineering right matters just as much as getting the math right.</p>
             </div>
 
             <div className="about-section">
               <h3 className="about-subh">Experience</h3>
-              <p>At Hamad Bin Khalifa University, I fine tuned and benchmarked multimodal vision language models like DeepSeek VL and Qwen2 VL, achieving 15% higher accuracy and 30% faster inference. At Samsung Innovation Campus, I built an LSTM based fake news classifier that reached 98.75% accuracy across 40,000+ articles. I'm also AWS AI Practitioner certified, with hands on experience deploying generative AI solutions on AWS.</p>
+              <p>At Qatar Computing Research Institute (HBKU), I spent an eight week research internship on LLMs and vision language models, building a multimodal LLM prototype for image understanding and testing where its visual reasoning held up and where it broke. At Qatar University, I develop the PyTorch image segmentation software for a microscopy research project with the Department of Civil and Environmental Engineering, and I'm a co-author of a manuscript in preparation. In the Samsung Innovation Campus AI course, I co-developed an LSTM fake news classifier that reached 99.1% test accuracy on 40,000+ articles. I've also built an AI content agent on the Gemini API, and I'm an AWS Certified AI Practitioner.</p>
             </div>
 
             <div className="about-section">
@@ -553,20 +553,20 @@ export default function Portfolio() {
 
             <div className="stats-grid">
               <div className="stat-item">
-                <div className="stat-num"><span className="count-up" data-val="98.75" data-suffix="%">0</span></div>
-                <div className="stat-desc">Classifier accuracy for 40k+ articles</div>
+                <div className="stat-num"><span className="count-up" data-val="99.1" data-suffix="%">0</span></div>
+                <div className="stat-desc">LSTM test accuracy on fake news detection</div>
               </div>
               <div className="stat-item">
-                <div className="stat-num"><span className="count-up" data-prefix="+" data-val="15" data-suffix="%">0</span></div>
-                <div className="stat-desc">Model accuracy in HBKU research</div>
+                <div className="stat-num"><span className="count-up" data-val="40" data-suffix="k+">0</span></div>
+                <div className="stat-desc">News articles in the training dataset</div>
               </div>
               <div className="stat-item">
-                <div className="stat-num"><span className="count-up" data-val="30" data-suffix="%">0</span></div>
-                <div className="stat-desc">Faster inference on VL models</div>
+                <div className="stat-num"><span className="count-up" data-val="8" data-suffix=" wks">0</span></div>
+                <div className="stat-desc">AI research internship at QCRI</div>
               </div>
               <div className="stat-item">
                 <div className="stat-num">AWS</div>
-                <div className="stat-desc">AI Practitioner certified</div>
+                <div className="stat-desc">Certified AI Practitioner</div>
               </div>
             </div>
           </div>

@@ -6,7 +6,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Anas Elrahmani | CS Student & AI Researcher",
   description:
-    "Portfolio of Anas Elrahmani Computer Science student at Qatar University, focused on AI, deep learning, and full stack web development.",
+    "Portfolio of Anas Elrahmani, Computer Science student at Qatar University focused on machine learning, computer vision, large language models, and full stack web development.",
   keywords: [
     "Anas Elrahmani",
     "AI Researcher",
