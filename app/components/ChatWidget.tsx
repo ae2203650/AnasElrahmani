@@ -99,7 +99,7 @@ export default function ChatSection() {
             <span className="chat-sec-title-line"><em>anything.</em></span>
           </div>
           <p className="chat-sec-desc">
-            This assistant knows my work, skills, and background. Ask about a project, my experience, or what I'm looking for next.
+            This assistant knows my work, skills, and background. Ask about a project, my experience, or what I&apos;m looking for next.
           </p>
         </div>
 
@@ -123,7 +123,6 @@ export default function ChatSection() {
                         setInput(s);
                         setTimeout(() => {
                           setInput(s);
-                          const fakeEvent = { key: "Enter", shiftKey: false, preventDefault: () => {} } as React.KeyboardEvent;
                           // Trigger send directly
                           const userMsg: Message = { role: "user", content: s };
                           setMessages([userMsg]);

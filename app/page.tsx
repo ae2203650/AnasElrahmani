@@ -1,12 +1,24 @@
 "use client";
 
 import { useEffect, useRef, useCallback, useState } from "react";
+import Image from "next/image";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
 import ChatSection from "./components/ChatWidget";
 
 gsap.registerPlugin(ScrollTrigger);
+
+declare global {
+  interface Window {
+    /** The single Lenis instance, exposed for debugging and QA scripts.
+        (`window.lenis` is Lenis's own version/feature metadata object, not the instance.) */
+    __lenis?: Lenis;
+  }
+}
+
+const prefersReducedMotion = () =>
+  typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const MQ = [
   "MACHINE LEARNING", "COMPUTER VISION", "MULTIMODAL LLMs",
@@ -19,19 +31,22 @@ const CERTIFICATES = [
     num: "01",
     title: "AWS AI Practitioner Challenge",
     org: "Amazon Web Services",
-    image: "/images/AWS Al Practitioner Challenge.png"
+    image: "/images/AWS Al Practitioner Challenge.png",
+    width: 960, height: 671,
   },
   {
     num: "02",
     title: "Neural Networks and Deep Learning",
     org: "DeepLearning.AI",
-    image: "/images/Neural Networks and Deep Learning.png"
+    image: "/images/Neural Networks and Deep Learning.png",
+    width: 879, height: 684,
   },
   {
     num: "03",
     title: "Samsung Innovation Campus",
     org: "Samsung",
-    image: "/images/Samsung Innovation Campus.png"
+    image: "/images/Samsung Innovation Campus.png",
+    width: 2250, height: 1580,
   }
 ];
 
@@ -117,28 +132,53 @@ export default function Portfolio() {
   const spreadRef = useRef<HTMLDivElement>(null);
   const skillsViewportRef = useRef<HTMLDivElement>(null);
   const lenisRef = useRef<Lenis | null>(null);
+  /* Which project card is open (desktop). One at a time, opened by click / Enter / Space. */
+  const [openCard, setOpenCard] = useState<string | null>(null);
+  const lastOpenedRef = useRef<string | null>(null);
 
   /* ---- CURSOR ---- */
   const initCursor = useCallback(() => {
     const dot = dotRef.current, ring = ringRef.current;
     if (!dot || !ring) return;
-    let mx = 0, my = 0, rx = 0, ry = 0;
+    const label = ring.querySelector<HTMLElement>(".cur-label");
+    const root = document.documentElement;
+    let mx = -100, my = -100, rx = -100, ry = -100, raf = 0;
     const move = (e: MouseEvent) => { mx = e.clientX; my = e.clientY; };
-    document.addEventListener("mousemove", move);
+
+    /* One delegated listener instead of per-element listeners bound once at
+       startup, so anything rendered later (chat messages, chips, opened cards)
+       gets the hover state automatically. `data-cursor="View"` adds a label. */
+    const over = (e: MouseEvent) => {
+      const t = e.target instanceof Element ? e.target : null;
+      const typing = t?.closest("input, textarea, select, [contenteditable='true']");
+      const hit = typing ? null : t?.closest<HTMLElement>("a, button, [data-cursor]");
+      const text = hit?.dataset.cursor ?? "";
+      root.classList.toggle("cursor-native", Boolean(typing));
+      root.classList.toggle("cursor-labelled", Boolean(text));
+      ring.classList.toggle("expanded", Boolean(hit));
+      if (label) label.textContent = text;
+    };
+    const leave = () => {
+      ring.classList.remove("expanded");
+      root.classList.remove("cursor-labelled", "cursor-native");
+    };
+
+    document.addEventListener("mousemove", move, { passive: true });
+    document.addEventListener("mouseover", over, { passive: true });
+    root.addEventListener("mouseleave", leave);
     const tick = () => {
       rx += (mx - rx) * .12; ry += (my - ry) * .12;
       dot.style.left = `${mx}px`; dot.style.top = `${my}px`;
       ring.style.left = `${rx}px`; ring.style.top = `${ry}px`;
-      requestAnimationFrame(tick);
+      raf = requestAnimationFrame(tick);
     };
     tick();
-    setTimeout(() => {
-      document.querySelectorAll("a,button,.spread-card,.skill-cat,.str-card").forEach(el => {
-        el.addEventListener("mouseenter", () => ring.classList.add("expanded"));
-        el.addEventListener("mouseleave", () => ring.classList.remove("expanded"));
-      });
-    }, 3200);
-    return () => document.removeEventListener("mousemove", move);
+    return () => {
+      cancelAnimationFrame(raf);
+      document.removeEventListener("mousemove", move);
+      document.removeEventListener("mouseover", over);
+      root.removeEventListener("mouseleave", leave);
+    };
   }, []);
 
   /* ---- LOADER ---- */
@@ -146,6 +186,15 @@ export default function Portfolio() {
     const ld = loaderRef.current; if (!ld) return;
     ld.style.pointerEvents = "none";
     ld.style.visibility = "hidden";
+  }, []);
+
+  const playHero = useCallback(() => {
+    const tl = gsap.timeline();
+    tl.from("#hn1", { y: "120%", duration: 1.1, ease: "power4.out" })
+      .from("#hn2", { y: "120%", duration: 1.1, ease: "power4.out" }, "-=.75")
+      .from(["#tl1", "#tl2"], { y: "100%", opacity: 0, duration: .8, stagger: .1, ease: "power3.out" }, "-=.4")
+      .from("#hsub", { y: 24, opacity: 0, duration: .7, ease: "power3.out" }, "-=.6")
+      .from("#hlinks", { y: 18, opacity: 0, duration: .6, ease: "power3.out" }, "-=.5");
   }, []);
 
   const playLoader = useCallback(() => {
@@ -167,16 +216,7 @@ export default function Portfolio() {
       .to(inner, { y: "-110%", duration: .6, ease: "power3.in", delay: .3 })
       .to(line, { opacity: 0, duration: .25 }, "-=.4")
       .to(ld, { yPercent: -100, duration: .85, ease: "power3.inOut" }, "-=.15");
-  }, [dismissLoader]);
-
-  const playHero = () => {
-    const tl = gsap.timeline();
-    tl.from("#hn1", { y: "120%", duration: 1.1, ease: "power4.out" })
-      .from("#hn2", { y: "120%", duration: 1.1, ease: "power4.out" }, "-=.75")
-      .from(["#tl1", "#tl2"], { y: "100%", opacity: 0, duration: .8, stagger: .1, ease: "power3.out" }, "-=.4")
-      .from("#hsub", { y: 24, opacity: 0, duration: .7, ease: "power3.out" }, "-=.6")
-      .from("#hlinks", { y: 18, opacity: 0, duration: .6, ease: "power3.out" }, "-=.5");
-  };
+  }, [dismissLoader, playHero]);
 
   /* ---- SCROLL ANIMATIONS ---- */
   const initScroll = useCallback(() => {
@@ -220,35 +260,39 @@ export default function Portfolio() {
       });
     });
 
-    // Stats grid reveal and counter animation
-    ScrollTrigger.create({
-      trigger: ".stats-grid",
-      start: "top 85%",
-      onEnter: () => {
-        gsap.from(".stat-item", { y: 30, opacity: 0, duration: 0.8, stagger: 0.15, ease: "power3.out" });
+    // Stats: the final values are in the server HTML (no-JS, screen readers and
+    // reduced motion all see the real numbers). With motion allowed, count up
+    // once when a quarter of the grid is visible, finishing in ~1.1s.
+    if (!prefersReducedMotion()) {
+      ScrollTrigger.create({
+        trigger: ".stats-grid",
+        start: "25% bottom",
+        once: true,
+        onEnter: () => {
+          gsap.from(".stat-item", { y: 30, opacity: 0, duration: 0.7, stagger: 0.08, ease: "power3.out" });
 
-        document.querySelectorAll('.count-up').forEach((el) => {
-          const target = parseFloat(el.getAttribute('data-val') || "0");
-          const prefix = el.getAttribute('data-prefix') || "";
-          const suffix = el.getAttribute('data-suffix') || "";
-          const decimals = (el.getAttribute('data-val') || "").split(".")[1]?.length ?? 0;
-          const obj = { val: 0 };
+          document.querySelectorAll<HTMLElement>(".count-up").forEach((el) => {
+            const raw = el.dataset.val || "0";
+            const target = parseFloat(raw);
+            const prefix = el.dataset.prefix || "";
+            const suffix = el.dataset.suffix || "";
+            const decimals = raw.split(".")[1]?.length ?? 0;
+            const obj = { val: 0 };
 
-          gsap.to(obj, {
-            val: target,
-            duration: 2.5,
-            ease: "power2.out",
-            delay: 0.3,
-            onUpdate: () => {
-              el.innerHTML = prefix + obj.val.toFixed(decimals) + suffix;
-            }
+            gsap.to(obj, {
+              val: target,
+              duration: 1.1,
+              ease: "power3.out",
+              onUpdate: () => { el.textContent = prefix + obj.val.toFixed(decimals) + suffix; },
+              onComplete: () => { el.textContent = prefix + raw + suffix; },
+            });
           });
-        });
-      }
-    });
+        }
+      });
+    }
 
     rl(".projects-sec .projects-h", ".projects-sec .projects-header");
-    let mm = gsap.matchMedia();
+    const mm = gsap.matchMedia();
 
     mm.add("(min-width: 1025px)", () => {
       /* ---- PROJECTS CARD SPREAD ---- */
@@ -274,8 +318,9 @@ export default function Portfolio() {
             onUpdate: (self) => {
               if (self.progress >= 0.70) {
                 sv.classList.add("spread-done");
-              } else if (self.progress < 0.60) {
+              } else if (self.progress < 0.60 && sv.classList.contains("spread-done")) {
                 sv.classList.remove("spread-done");
+                setOpenCard(null); // cards re-stack, so close any open one
               }
             }
           },
@@ -352,14 +397,14 @@ export default function Portfolio() {
     mm.add("(max-width: 1024px)", () => {
       gsap.set(".spread-card, .skill-cat", { clearProps: "all" });
 
-      gsap.utils.toArray(".spread-card").forEach((card: any) => {
+      gsap.utils.toArray<HTMLElement>(".spread-card").forEach((card) => {
         gsap.from(card, {
           y: 40, opacity: 0, duration: 0.8, ease: "power3.out",
           scrollTrigger: { trigger: card, start: "top 85%", toggleActions: "play none none none" }
         });
       });
 
-      gsap.utils.toArray(".skill-cat").forEach((card: any) => {
+      gsap.utils.toArray<HTMLElement>(".skill-cat").forEach((card) => {
         gsap.from(card, {
           y: 40, opacity: 0, duration: 0.8, ease: "power3.out",
           scrollTrigger: { trigger: card, start: "top 85%", toggleActions: "play none none none" }
@@ -434,11 +479,49 @@ export default function Portfolio() {
       touchMultiplier: 1.5,
     });
     lenisRef.current = l;
+    window.__lenis = l;
     l.on("scroll", ScrollTrigger.update);
-    gsap.ticker.add((t) => l.raf(t * 1000));
+    /* Keep a reference so cleanup removes this exact callback. Before, the
+       ticker kept calling raf() on a destroyed instance after unmount. */
+    const raf = (t: number) => l.raf(t * 1000);
+    gsap.ticker.add(raf);
     gsap.ticker.lagSmoothing(0);
-    return () => l.destroy();
+    return () => {
+      gsap.ticker.remove(raf);
+      l.destroy();
+      if (window.__lenis === l) delete window.__lenis;
+      lenisRef.current = null;
+    };
   }, []);
+
+  /* ---- PROJECT CARDS: open/close, Esc, focus, inert ---- */
+  const toggleCard = useCallback((num: string) => {
+    setOpenCard(cur => (cur === num ? null : num));
+  }, []);
+
+  useEffect(() => {
+    // If focus is inside the panel that just closed, hand it back to that
+    // card's button. Check before applying `inert`, which would blur it.
+    const last = lastOpenedRef.current;
+    const focusWasInClosedPanel =
+      last && last !== openCard && document.activeElement?.closest(`#project-${last}`);
+
+    // Collapsed panels are hidden from assistive tech and the tab order.
+    document.querySelectorAll<HTMLElement>(".card-expanded").forEach(el => {
+      el.toggleAttribute("inert", el.id !== `project-${openCard}`);
+    });
+
+    if (focusWasInClosedPanel && !openCard) {
+      document.querySelector<HTMLElement>(`[aria-controls="project-${last}"]`)?.focus({ preventScroll: true });
+    }
+    if (!openCard) return;
+
+    lastOpenedRef.current = openCard;
+    document.querySelector<HTMLElement>(`#project-${openCard} .card-close`)?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpenCard(null); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [openCard]);
 
   /* ---- MOUNT ---- */
   useEffect(() => {
@@ -463,7 +546,7 @@ export default function Portfolio() {
       <div className="grain" />
       <div className="progress-bar" ref={progRef} />
       <div className="cur-dot" ref={dotRef} />
-      <div className="cur-ring" ref={ringRef} />
+      <div className="cur-ring" ref={ringRef}><span className="cur-label" /></div>
 
       {/* Loader */}
       <div className="loader" ref={loaderRef}>
@@ -538,30 +621,30 @@ export default function Portfolio() {
           <div className="about-body">
             <div className="about-section">
               <h3 className="about-subh">Who I am</h3>
-              <p>I'm Anas Elrahmani, a Computer Science student at Qatar University, graduating in 2027. I focus on machine learning, computer vision and large language models, not just training models, but understanding what it actually takes to make them work on real problems. The part that interests me most is where research has to become something that actually ships, where getting the engineering right matters just as much as getting the math right.</p>
+              <p>I&apos;m Anas Elrahmani, a Computer Science student at Qatar University, graduating in 2027. I focus on machine learning, computer vision and large language models, not just training models, but understanding what it actually takes to make them work on real problems. The part that interests me most is where research has to become something that actually ships, where getting the engineering right matters just as much as getting the math right.</p>
             </div>
 
             <div className="about-section">
               <h3 className="about-subh">Experience</h3>
-              <p>At Qatar Computing Research Institute (HBKU), I spent an eight week research internship on LLMs and vision language models, building a multimodal LLM prototype for image understanding and testing where its visual reasoning held up and where it broke. At Qatar University, I develop the PyTorch image segmentation software for a microscopy research project with the Department of Civil and Environmental Engineering, and I'm a co-author of a manuscript in preparation. In the Samsung Innovation Campus AI course, I co-developed an LSTM fake news classifier that reached 99.1% test accuracy on 40,000+ articles. I've also built an AI content agent on the Gemini API, and I'm an AWS Certified AI Practitioner.</p>
+              <p>At Qatar Computing Research Institute (HBKU), I spent an eight week research internship on LLMs and vision language models, building a multimodal LLM prototype for image understanding and testing where its visual reasoning held up and where it broke. At Qatar University, I develop the PyTorch image segmentation software for a microscopy research project with the Department of Civil and Environmental Engineering, and I&apos;m a co-author of a manuscript in preparation. In the Samsung Innovation Campus AI course, I co-developed an LSTM fake news classifier that reached 99.1% test accuracy on 40,000+ articles. I&apos;ve also built an AI content agent on the Gemini API, and I&apos;m an AWS Certified AI Practitioner.</p>
             </div>
 
             <div className="about-section">
               <h3 className="about-subh">Philosophy</h3>
-              <p>A model that works in a notebook is not a product. I care about the gap between the two: inference speed, real world reliability, and whether what you built actually helps someone. If you're working on something where the research and the product are equally hard to get right, I'd like to hear about it.</p>
+              <p>A model that works in a notebook is not a product. I care about the gap between the two: inference speed, real world reliability, and whether what you built actually helps someone. If you&apos;re working on something where the research and the product are equally hard to get right, I&apos;d like to hear about it.</p>
             </div>
 
             <div className="stats-grid">
               <div className="stat-item">
-                <div className="stat-num"><span className="count-up" data-val="99.1" data-suffix="%">0</span></div>
+                <div className="stat-num"><span className="count-up" data-val="99.1" data-suffix="%">99.1%</span></div>
                 <div className="stat-desc">LSTM test accuracy on fake news detection</div>
               </div>
               <div className="stat-item">
-                <div className="stat-num"><span className="count-up" data-val="40" data-suffix="k+">0</span></div>
+                <div className="stat-num"><span className="count-up" data-val="40" data-suffix="k+">40k+</span></div>
                 <div className="stat-desc">News articles in the training dataset</div>
               </div>
               <div className="stat-item">
-                <div className="stat-num"><span className="count-up" data-val="8" data-suffix=" wks">0</span></div>
+                <div className="stat-num"><span className="count-up" data-val="8" data-suffix=" wks">8 wks</span></div>
                 <div className="stat-desc">AI research internship at QCRI</div>
               </div>
               <div className="stat-item">
@@ -584,8 +667,10 @@ export default function Portfolio() {
           <div className="project-count">04 Projects</div>
         </div>
         <div className="spread-viewport" ref={spreadRef}>
-          {PROJECTS.map(p => (
-            <div className="spread-card" key={p.num}>
+          {PROJECTS.map(p => {
+            const isOpen = openCard === p.num;
+            return (
+            <div className={`spread-card${isOpen ? " is-open" : ""}`} key={p.num}>
               {/* MOBILE ONLY (ORIGINAL DESIGN) */}
               <div className="card-mobile-only">
                 <div className="card-bg-mobile" style={{ backgroundImage: `url(${p.image})` }} />
@@ -602,22 +687,37 @@ export default function Portfolio() {
 
               {/* DESKTOP ONLY (NEW EXPANDING DESIGN) */}
               <div className="card-desktop-only">
-                {/* Collapsed State */}
-                <div className="card-collapsed">
-                  <div className="collapsed-num">{p.num}</div>
-                  <div className="collapsed-content">
-                    <div className="collapsed-org">{p.org}</div>
-                    <div className="collapsed-title">{p.title}</div>
-                  </div>
-                </div>
+                {/* Collapsed State: a real button, so click / Enter / Space open it */}
+                <button
+                  type="button"
+                  className="card-collapsed"
+                  aria-expanded={isOpen}
+                  aria-controls={`project-${p.num}`}
+                  data-cursor="View"
+                  tabIndex={isOpen ? -1 : 0}
+                  onClick={() => toggleCard(p.num)}
+                >
+                  <span className="collapsed-num">{p.num}</span>
+                  <span className="collapsed-content">
+                    <span className="collapsed-org">{p.org}</span>
+                    <span className="collapsed-title">{p.title}</span>
+                  </span>
+                </button>
 
                 {/* Expanded State */}
-                <div className="card-expanded">
+                <div className="card-expanded" id={`project-${p.num}`} role="region" aria-label={p.title}>
                   <div className="expanded-left">
                     <div className="bg-num">{p.num}</div>
                     <div className="identity-sec">
                       <span className="section-subtitle">PROJECT IDENTITY</span>
-                      <div className="org-pill">{p.org}</div>
+                      {/* Logo lives in the identity column at a fixed size, so it
+                          can never overlap the title, at any viewport size. */}
+                      <div className="identity-row">
+                        <div className="identity-logo">
+                          <Image src={p.image} alt={`${p.org} logo`} fill sizes="96px" />
+                        </div>
+                        <div className="org-pill">{p.org}</div>
+                      </div>
                     </div>
                     <div className="metrics-sec">
                       <span className="section-subtitle">KEY METRICS</span>
@@ -631,19 +731,30 @@ export default function Portfolio() {
                   </div>
 
                   <div className="expanded-right">
-                    <div className="card-bg" style={{ backgroundImage: `url(${p.image})` }} />
-                    <div className="card-tags">
-                      {p.tags.map(t => <span className="card-tag" key={t}>{t}</span>)}
+                    <div className="card-top">
+                      <div className="card-tags">
+                        {p.tags.map(t => <span className="card-tag" key={t}>{t}</span>)}
+                      </div>
+                      <button
+                        type="button"
+                        className="card-close"
+                        aria-label={`Close ${p.title}`}
+                        onClick={() => setOpenCard(null)}
+                      >
+                        Close <span aria-hidden="true">✕</span>
+                      </button>
                     </div>
-                    <div className="expanded-content-bottom">
-                      <div className="card-title">{p.title}</div>
-                      <div className="card-desc">{p.desc}</div>
+                    {/* Scrolls on its own if a short viewport can't fit the text */}
+                    <div className="expanded-content-bottom" data-lenis-prevent>
+                      <h3 className="card-title">{p.title}</h3>
+                      <p className="card-desc">{p.desc}</p>
                     </div>
                   </div>
                 </div>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       </section>
 
@@ -659,7 +770,7 @@ export default function Portfolio() {
 
         <div className="skills-viewport" ref={skillsViewportRef}>
           {SKILL_CATS.map(cat => (
-            <div className="skill-cat" key={cat.title}>
+            <div className="skill-cat" key={cat.title} data-cursor="">
               <span className="skill-cat-icon">{cat.icon}</span>
               <div className="skill-cat-title">{cat.title}</div>
               <ul className="skill-cat-list">
@@ -680,7 +791,14 @@ export default function Portfolio() {
               <div className="cert-title">{cert.title}</div>
 
               <div className="cert-card">
-                <img src={cert.image} alt={cert.title} className="cert-image" />
+                <Image
+                  src={cert.image}
+                  alt={`${cert.title} certificate, ${cert.org}`}
+                  width={cert.width}
+                  height={cert.height}
+                  sizes="(max-width: 1024px) 90vw, 440px"
+                  className="cert-image"
+                />
               </div>
             </div>
           ))}

@@ -74,7 +74,7 @@ for (const [w, h] of viewports) {
   let i = 0;
   for (let y = 0; y < total; y += Math.round(h * STEP)) {
     await page.evaluate((top) => {
-      const l = window.lenis;
+      const l = window.__lenis;
       if (l && typeof l.scrollTo === "function") l.scrollTo(top, { immediate: true, force: true });
       else window.scrollTo(0, top);
     }, y);

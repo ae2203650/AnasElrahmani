@@ -28,9 +28,10 @@
   /* No flashy accent: clean monochrome with warm tint */
   --accent: #111111;
 
-  --serif: 'Cormorant Garamond', Georgia, serif;
-  --sans: 'DM Sans', -apple-system, sans-serif;
-  --display: 'Bebas Neue', Impact, sans-serif;
+  /* Families come from next/font (app/layout.tsx) */
+  --serif: var(--font-serif), Georgia, serif;
+  --sans: var(--font-sans), -apple-system, sans-serif;
+  --display: var(--font-display), Impact, sans-serif;
 
   --pad: 60px;
 }
@@ -85,15 +86,57 @@ a {
   pointer-events: none;
   z-index: 9998;
   transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   transition: width .4s cubic-bezier(.23, 1, .32, 1),
     height .4s cubic-bezier(.23, 1, .32, 1),
-    border-color .3s;
+    border-color .3s,
+    background-color .3s,
+    opacity .2s;
 }
 
 .cur-ring.expanded {
   width: 70px;
   height: 70px;
   border-color: var(--ink);
+}
+
+/* Labelled state, e.g. data-cursor="View" on project cards */
+.cur-label {
+  font-family: var(--sans);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--bg);
+  opacity: 0;
+  transition: opacity .2s;
+  white-space: nowrap;
+}
+
+.cursor-labelled .cur-ring.expanded {
+  width: 84px;
+  height: 84px;
+  background: var(--ink);
+}
+
+.cursor-labelled .cur-label {
+  opacity: 1;
+}
+
+.cursor-labelled .cur-dot,
+.cursor-native .cur-dot,
+.cursor-native .cur-ring {
+  opacity: 0;
+}
+
+/* Never hide the real cursor over text fields */
+input,
+textarea,
+select,
+[contenteditable="true"] {
+  cursor: text;
 }
 
 @media (hover:none) and (pointer:coarse) {
@@ -585,7 +628,8 @@ a {
   overflow: hidden;
   will-change: transform, flex;
   cursor: none;
-  transition: flex 1.6s cubic-bezier(0.25, 1, 0.5, 1), box-shadow 0.8s;
+  transition: flex 1.6s cubic-bezier(0.25, 1, 0.5, 1), box-shadow 0.8s,
+    translate .6s cubic-bezier(0.16, 1, 0.3, 1);
   pointer-events: none; /* Disabled until scroll completes */
 }
 
@@ -599,6 +643,17 @@ a {
 .spread-card:nth-child(4) { z-index: 1; }
 
 .card-collapsed {
+  /* button reset */
+  appearance: none;
+  background: none;
+  border: 0;
+  border-radius: inherit;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: none;
+  width: 100%;
+
   position: absolute;
   inset: 0;
   display: flex;
@@ -609,6 +664,18 @@ a {
   opacity: 1;
   transition: opacity 0.4s;
   z-index: 5;
+}
+
+.collapsed-num,
+.collapsed-content,
+.collapsed-org,
+.collapsed-title {
+  display: block;
+}
+
+.card-collapsed:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -6px;
 }
 
 .collapsed-num {
@@ -689,6 +756,28 @@ a {
   padding-bottom: 8px;
 }
 
+.identity-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.identity-logo {
+  position: relative;
+  flex-shrink: 0;
+  width: 96px;
+  height: 64px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--bg-card);
+}
+
+.identity-logo img {
+  object-fit: contain;
+  padding: 8px;
+}
+
 .org-pill {
   display: inline-block;
   padding: 8px 16px;
@@ -719,9 +808,10 @@ a {
 }
 
 .expanded-right {
-  width: 65%;
+  /* Fill what the identity column leaves, instead of a fixed 65% that
+     overflowed the card on narrower desktops (clipping Close and the text). */
+  flex: 1 1 0;
   min-width: 380px;
-  flex-shrink: 0;
   padding: 40px;
   position: relative;
   display: flex;
@@ -729,17 +819,41 @@ a {
   justify-content: space-between;
 }
 
-/* Background image overlay */
-.expanded-right .card-bg {
-  position: absolute;
-  inset: 0;
-  background-size: 55%;
-  background-position: center 15%;
-  background-repeat: no-repeat;
-  z-index: 0;
-  opacity: 1;
-  filter: none;
-  transition: transform 0.5s;
+.card-top {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.card-close {
+  appearance: none;
+  flex-shrink: 0;
+  background: var(--bg-card);
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-family: var(--sans);
+  font-size: 10px;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--ink-mid);
+  cursor: none;
+  transition: background-color .25s, color .25s, border-color .25s;
+}
+
+.card-close:hover,
+.card-close:focus-visible {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+}
+
+.card-close:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
 }
 
 .expanded-right .card-tags {
@@ -765,6 +879,60 @@ a {
 .expanded-content-bottom {
   position: relative;
   z-index: 2;
+  min-height: 0;
+  margin-top: 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+/* Narrower desktops (1025–1439px): the open card needs ~600px for its two
+   columns, so give it more of the row and relax the column minimums.
+   (Selector is more specific than the base .is-open rule further down.) */
+@media (min-width: 1025px) and (max-width: 1439px) {
+  .spread-viewport .spread-card.is-open {
+    flex: 6;
+  }
+
+  .expanded-left {
+    min-width: 180px;
+    padding: 28px 22px;
+  }
+
+  .expanded-right {
+    min-width: 330px;
+    padding: 28px;
+  }
+
+  .collapsed-title {
+    font-size: 20px;
+  }
+}
+
+/* Short desktop viewports (e.g. 1280x720): tighten type so text fits */
+@media (min-width: 1025px) and (max-height: 820px) {
+  .expanded-content-bottom .card-title {
+    font-size: clamp(26px, 2.6vw, 34px);
+    margin-bottom: 10px;
+  }
+
+  .expanded-content-bottom .card-desc {
+    font-size: 14px;
+    line-height: 1.65;
+    margin-bottom: 0;
+  }
+
+  .expanded-left {
+    padding: 28px;
+  }
+
+  .identity-sec {
+    margin-bottom: 24px;
+  }
+
+  .metric-item {
+    margin-bottom: 14px;
+  }
 }
 
 .expanded-content-bottom .card-title {
@@ -784,26 +952,29 @@ a {
   max-width: 90%;
 }
 
-/* Hover States (Desktop Only) */
+/* Open state (click / Enter / Space) */
+.spread-card.is-open {
+  flex: 3.5; /* Expands smoothly and provides enough space */
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.08);
+}
+
+.spread-card.is-open .card-collapsed {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.spread-card.is-open .card-expanded {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Hover is only a preview: lift + "View" cursor (desktop, fine pointer) */
 @media (hover: hover) and (pointer: fine) and (min-width: 1025px) {
-  .spread-card:hover {
-    flex: 3.5; /* Expands smoothly and provides enough space */
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.08);
+  .spread-viewport.spread-done .spread-card:not(.is-open):hover {
+    translate: 0 -8px;
+    box-shadow: 0 28px 60px rgba(0, 0, 0, 0.10);
   }
 
-  .spread-card:hover .card-collapsed {
-    opacity: 0;
-    pointer-events: none;
-  }
-
-  .spread-card:hover .card-expanded {
-    opacity: 1;
-    pointer-events: auto;
-  }
-
-  .spread-card:hover .card-bg {
-    transform: scale(1.02);
-  }
 }
 
 /* ============================================
