@@ -179,64 +179,203 @@ select,
 }
 
 /* ============================================
-   LOADER
+   INTRO LOADER (driven by app/components/intro.ts)
    ============================================ */
+
+/* The counter runs from first paint, before any JS: these registered
+   properties let CSS animate 000 → 090. JS reads the current value and
+   continues to 100 only once the page is ready. Browsers without @property
+   show a static 000 until JS takes over. */
+@property --p {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --pf {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
 .loader {
   position: fixed;
   inset: 0;
-  background: var(--ink);
   z-index: 9500;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  gap: 20px;
+  background: var(--bg);
+  color: var(--ink);
   /* FAILSAFE: pure-CSS dismissal.
-     The loader is normally removed by the GSAP timeline (~2.5s). If the JS
-     bundle never runs (old mobile browser that cannot parse the modern build,
-     a content blocker, a chunk that failed to download) that timeline never
-     fires and the overlay would trap the user on the splash screen forever.
-     This keyframe runs without any JS and lands on exactly the same end state
-     the GSAP timeline produces, so it is invisible when JS does work. */
+     If the JS bundle never runs (an old browser that can't parse the build,
+     a content blocker, a chunk that failed to download) the overlay must not
+     trap anyone. When JS takes over it adds .is-running, which switches this
+     off and the intro script owns the overlay (with its own 8s escape). */
   animation: loader-failsafe .01s linear 3.2s forwards;
+}
+
+.loader.is-running {
+  animation: none;
 }
 
 @keyframes loader-failsafe {
   to {
-    transform: translateY(-100%);
     visibility: hidden;
-    pointer-events: none;
+    opacity: 0;
   }
 }
 
-/* A user who asked for reduced motion gets no CSS animations at all in some
-   engines, so keep an equivalent escape hatch for them. */
+/* Repeat visits, reduced motion: no loader at all (set before first paint by
+   the inline script in app/layout.tsx; the media query covers no-script). */
+html[data-intro="short"] .loader,
+html[data-intro="reduced"] .loader,
+html[data-intro="done"] .loader {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .loader {
-    animation-duration: .01s;
-    animation-delay: 3.2s;
+    display: none;
   }
 }
 
-.loader-text {
-  font-family: var(--display);
-  font-size: clamp(52px, 10vw, 110px);
-  color: var(--bg);
-  letter-spacing: .08em;
+.loader-label {
+  position: absolute;
+  left: var(--pad);
+  bottom: 44px;
+  font-size: 11px;
+  letter-spacing: .25em;
+  text-transform: uppercase;
+  color: var(--ink-light);
+}
+
+/* Phones: the counter takes the bottom edge, so the label goes top-left */
+@media (max-width: 640px) {
+  .loader-label {
+    top: 28px;
+    bottom: auto;
+  }
+}
+
+.loader-counter-mask {
+  position: absolute;
+  right: var(--pad);
+  bottom: 30px;
   overflow: hidden;
-  line-height: 1;
 }
 
-.loader-inner {
+.loader-counter {
   display: block;
+  font-family: var(--display);
+  font-size: clamp(96px, 17vw, 240px);
+  line-height: .86;
+  letter-spacing: .01em;
+  counter-reset: p var(--p);
+  /* Fast start, slower near the end (expo-out) */
+  animation: loader-count 1.15s cubic-bezier(.16, 1, .3, 1) forwards;
 }
 
-.loader-line {
-  width: 60px;
+.loader-counter:not(.js)::before {
+  content: "0" counter(p, decimal-leading-zero);
+}
+
+.loader-counter.js {
+  animation: none;
+}
+
+@keyframes loader-count {
+  to {
+    --p: 90;
+  }
+}
+
+.loader-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
   height: 2px;
-  background: var(--bg);
+  background: var(--rule);
+}
+
+.loader-bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--ink);
   transform-origin: left;
-  transform: scaleX(0);
+  transform: scaleX(var(--pf));
+  animation: loader-fill 1.15s cubic-bezier(.16, 1, .3, 1) forwards;
+}
+
+@keyframes loader-fill {
+  to {
+    --pf: .9;
+  }
+}
+
+/* ---- Hero name: letters inside line masks ---- */
+.hero-name-h1 {
+  font: inherit;
+  font-weight: 400;
+}
+
+.hn-line {
+  display: block;
+  overflow: hidden;
+  /* room for the glyphs inside the mask without changing the layout */
+  padding: .08em 0 .02em;
+  margin: -.08em 0 -.02em;
+}
+
+.hn-char {
+  display: inline-block;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Hidden states before JS takes over (no flash). Failsafes reveal everything
+   at 3.2s if the bundle never runs. */
+html[data-intro="full"] .hn-char,
+html[data-intro="short"] .hn-char {
+  transform: translateY(110%);
+  animation: intro-failsafe-rise .01s linear 3.2s forwards;
+}
+
+html[data-intro="full"] .hero [data-reveal],
+html[data-intro="short"] .hero [data-reveal] {
+  opacity: 0;
+  animation: intro-failsafe-fade .01s linear 3.2s forwards;
+}
+
+@keyframes intro-failsafe-rise {
+  to {
+    transform: none;
+  }
+}
+
+@keyframes intro-failsafe-fade {
+  to {
+    opacity: 1;
+  }
+}
+
+/* Reduced motion: no intro, just a simple fade of the hero. */
+html[data-intro="reduced"] .hero > * {
+  animation: hero-fade .5s ease both;
+}
+
+@keyframes hero-fade {
+  from {
+    opacity: 0;
+  }
 }
 
 /* ============================================

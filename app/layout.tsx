@@ -68,13 +68,26 @@ export const viewport: Viewport = {
   themeColor: "#F5F2EB",
 };
 
+/* Runs before first paint: decides which intro this visit gets so the hidden
+   states are in place before anything is drawn (no flash). See
+   app/components/intro.ts. If this throws, the page simply shows the full
+   intro; CSS failsafes cover a bundle that never runs. */
+const INTRO_BOOT = `(function(){var d=document.documentElement;try{if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){d.setAttribute('data-intro','reduced');return}d.setAttribute('data-intro',sessionStorage.getItem('ae-intro-seen')==='1'?'short':'full')}catch(e){d.setAttribute('data-intro','full')}})();`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${display.variable} ${serif.variable} ${sans.variable}`}>
+    <html
+      lang="en"
+      className={`${display.variable} ${serif.variable} ${sans.variable}`}
+      suppressHydrationWarning /* data-intro is set by INTRO_BOOT before hydration */
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: INTRO_BOOT }} />
+      </head>
       <body>{children}</body>
     </html>
   );

@@ -6,6 +6,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
 import ChatSection from "./components/ChatWidget";
+import { runIntro } from "./components/intro";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -180,43 +181,6 @@ export default function Portfolio() {
       root.removeEventListener("mouseleave", leave);
     };
   }, []);
-
-  /* ---- LOADER ---- */
-  const dismissLoader = useCallback(() => {
-    const ld = loaderRef.current; if (!ld) return;
-    ld.style.pointerEvents = "none";
-    ld.style.visibility = "hidden";
-  }, []);
-
-  const playHero = useCallback(() => {
-    const tl = gsap.timeline();
-    tl.from("#hn1", { y: "120%", duration: 1.1, ease: "power4.out" })
-      .from("#hn2", { y: "120%", duration: 1.1, ease: "power4.out" }, "-=.75")
-      .from(["#tl1", "#tl2"], { y: "100%", opacity: 0, duration: .8, stagger: .1, ease: "power3.out" }, "-=.4")
-      .from("#hsub", { y: 24, opacity: 0, duration: .7, ease: "power3.out" }, "-=.6")
-      .from("#hlinks", { y: 18, opacity: 0, duration: .6, ease: "power3.out" }, "-=.5");
-  }, []);
-
-  const playLoader = useCallback(() => {
-    const ld = loaderRef.current; if (!ld) return;
-
-    /* If hydration only happened after the CSS failsafe already swept the
-       loader away (slow network, slow device), don't replay the intro on top
-       of a page the visitor is already looking at. */
-    const elapsed = typeof performance !== "undefined" ? performance.now() : 0;
-    if (elapsed > 2800) { dismissLoader(); playHero(); return; }
-
-    const inner = ld.querySelector(".loader-inner") as HTMLElement;
-    const line = ld.querySelector(".loader-line") as HTMLElement;
-    const tl = gsap.timeline({
-      onComplete: () => { dismissLoader(); playHero(); },
-    });
-    tl.from(inner, { y: "110%", duration: .7, ease: "power3.out" })
-      .to(line, { scaleX: 1, duration: .5, ease: "power2.inOut" }, "-=.3")
-      .to(inner, { y: "-110%", duration: .6, ease: "power3.in", delay: .3 })
-      .to(line, { opacity: 0, duration: .25 }, "-=.4")
-      .to(ld, { yPercent: -100, duration: .85, ease: "power3.inOut" }, "-=.15");
-  }, [dismissLoader, playHero]);
 
   /* ---- SCROLL ANIMATIONS ---- */
   const initScroll = useCallback(() => {
@@ -528,18 +492,20 @@ export default function Portfolio() {
     const cL = initLenis();
     const cC = initCursor();
     const cN = initNav();
-    playLoader();
-    const t = setTimeout(() => { initScroll(); ScrollTrigger.refresh(); }, 2600);
-    /* Second failsafe: GSAP drives the loader off screen with requestAnimationFrame,
-       which mobile browsers pause in a backgrounded tab and throttle hard in low
-       power mode. If the timeline hasn't finished by now, take the overlay down
-       anyway so the page is never unreachable. */
-    const escape = setTimeout(dismissLoader, 4000);
+    /* Scroll animations start once the intro has finished (or was skipped),
+       so the hero's scrubbed exit captures the final, settled values. */
+    let scrollReady = false;
+    const stopIntro = runIntro(() => {
+      if (scrollReady) return;
+      scrollReady = true;
+      initScroll();
+      ScrollTrigger.refresh();
+    });
     return () => {
-      clearTimeout(t); clearTimeout(escape); cL?.(); cC?.(); cN?.();
+      stopIntro(); cL?.(); cC?.(); cN?.();
       ScrollTrigger.getAll().forEach(s => s.kill());
     };
-  }, [initLenis, initCursor, initNav, playLoader, initScroll, dismissLoader]);
+  }, [initLenis, initCursor, initNav, initScroll]);
 
   return (
     <>
@@ -548,10 +514,11 @@ export default function Portfolio() {
       <div className="cur-dot" ref={dotRef} />
       <div className="cur-ring" ref={ringRef}><span className="cur-label" /></div>
 
-      {/* Loader */}
-      <div className="loader" ref={loaderRef}>
-        <div className="loader-text"><span className="loader-inner">ANAS.</span></div>
-        <div className="loader-line" />
+      {/* Intro loader: counter runs from first paint (CSS), JS takes over. See app/components/intro.ts */}
+      <div className="loader" ref={loaderRef} aria-hidden="true">
+        <span className="loader-label">Anas Elrahmani · Portfolio</span>
+        <span className="loader-counter-mask"><span className="loader-counter" /></span>
+        <span className="loader-bar"><span className="loader-bar-fill" /></span>
       </div>
 
       {/* Nav */}
@@ -571,25 +538,38 @@ export default function Portfolio() {
         <div className="hero-grid" />
 
         <div className="hero-name-wrap" id="hero-name-wrap">
-          <span className="hero-name" id="hn1">ANAS</span>
-          <span className="hero-name" id="hn2">ELRAHMANI</span>
+          <h1 className="hero-name-h1">
+            {/* Letters animate individually inside a line mask. Screen readers
+                get the plain name from the visually hidden text instead. */}
+            <span className="sr-only">Anas Elrahmani</span>
+            <span className="hero-name" id="hn1">
+              <span className="hn-line" aria-hidden="true">
+                {"ANAS".split("").map((c, i) => <span className="hn-char" key={i}>{c}</span>)}
+              </span>
+            </span>
+            <span className="hero-name" id="hn2">
+              <span className="hn-line" aria-hidden="true">
+                {"ELRAHMANI".split("").map((c, i) => <span className="hn-char" key={i}>{c}</span>)}
+              </span>
+            </span>
+          </h1>
         </div>
 
         <div className="hero-tagline">
-          <span className="reveal-line" id="tl1">CS Student & AI Researcher</span>
-          <span className="reveal-line" id="tl2">turning models into products, and ideas into code.</span>
+          <span className="reveal-line" id="tl1" data-reveal>CS Student & AI Researcher</span>
+          <span className="reveal-line" id="tl2" data-reveal>turning models into products, and ideas into code.</span>
         </div>
 
-        <div className="hero-sub" id="hsub">
+        <div className="hero-sub" id="hsub" data-reveal>
           Qatar University · Doha, Qatar · Expected 2027
         </div>
 
-        <div className="hero-social" id="hlinks">
+        <div className="hero-social" id="hlinks" data-reveal>
           <a href="mailto:anaselrahmani@gmail.com" aria-label="Email">Email</a>
           <a href="https://www.linkedin.com/in/anaselrahmani/" target="_blank" rel="noreferrer" aria-label="LinkedIn">LinkedIn</a>
         </div>
 
-        <div className="scroll-hint">
+        <div className="scroll-hint" data-reveal>
           <div className="scroll-line-anim" />Scroll
         </div>
       </section>

@@ -160,3 +160,36 @@ Extra rules from Anas:
 - **Certificates:** now `next/image` (lazy, AVIF/WebP, sized for a 440px preview). The 2.8 MB Samsung PNG is no longer downloaded as-is.
 
 Known, deferred: the contact section's scale-in scrub still runs with reduced motion (every effect gets a reduced-motion path in Phase 11).
+
+### Round 2, Step A: hotfix for the live site (PR #1 to `main`)
+- `hotfix/security-chat` from `main`: Next.js 16.4.6 + zod v4; chat API with Gemini `systemInstruction`, `maxOutputTokens` 600, 500-char input limit (server + UI), 20-message conversations, 64 KB bodies, `lib/rateLimit.ts` `limit(ip)` (20 / 10 min), prompt-injection pre-filter + output leak guard, key in a header, upstream errors never forwarded.
+- Follow-up on the same PR: the output guard blocks only 60+ character verbatim runs of the *instruction* text (never facts); `lib/chatPrompt.ts` + `lib/chatGuard.ts`; `npm run test:chat` (31 offline checks + 5 live fact questions).
+- Found during testing: the Gemini key is on the **free tier, 20 requests/day per model**. Production chat stops for the day after 20 messages total, whatever the per-IP limit says.
+- Still to do after Anas merges: merge `main` back into `portfolio-upgrade` (regenerate `package-lock.json`), re-run build + lint + qa-cards, then mark these Phase 4 items done.
+
+### Round 2, Step B: intro: done
+Before (local production build, 1440×900; `scripts/qa-intro.mjs`):
+
+| | loader gone | name reveal | hero settled |
+|---|---|---|---|
+| Fast | 2.50s (black "ANAS." card) | 2.67 → 3.74s | 4.57s |
+| Slow network + 4× CPU | 3.87s | 4.60 → 5.69s | 6.51s |
+| Repeat visit | same as first visit | | |
+
+On the real preview the JS arrives later, and the CSS failsafe (3.2s) cut the GSAP loader off mid-animation, which is why it felt like a flash.
+
+After:
+
+| | counter = 100 | loader gone | name reveal | hero settled |
+|---|---|---|---|---|
+| Fast, first visit | 0.98s | 1.96s | 1.75 → 2.69s (0.93s) | 3.05s |
+| Slow network + 4× CPU | 2.23s (page `load` at 2.03s) | 3.11s | 2.89 → 3.83s | 4.19s |
+| Repeat visit (sessionStorage) | n/a | n/a | 0.08 → 0.71s | 0.87s |
+| Reduced motion | no intro, 0.5s CSS fade | | | |
+| Click at 0.7s | skipped to the final state at 0.77s | | | |
+
+- Cream screen, Bebas counter 000 → 100 (fast start, slower near 100), 0.3s hold, counter slides up and away, name reveals letter by letter from line masks (stagger 0.04, `expo.out`), then tagline, meta, links, Scroll cue.
+- The counter starts at first paint in pure CSS (`@property`), so the intro never waits on JS. JS continues from the CSS value and only passes 90 once fonts and `load` are done (capped at 4s).
+- `app/layout.tsx` inline script sets `<html data-intro>` before paint (full / short / reduced), so there is no flash on repeat visits. CSS failsafes at 3.2s still reveal everything if the bundle never runs; an 8s JS escape covers a stalled timeline.
+- Click, key, wheel or touch skips the intro. Scroll animations now start after the intro finishes, so the hero's scrubbed exit captures settled values (before, it could capture mid-fade opacity).
+- The name is now the page's `<h1>` (it had none), with the plain text for screen readers.
