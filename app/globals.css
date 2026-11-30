@@ -767,8 +767,8 @@ html[data-intro="reduced"] .hero > * {
   overflow: hidden;
   will-change: transform, flex;
   cursor: none;
-  transition: flex 1.6s cubic-bezier(0.25, 1, 0.5, 1), box-shadow 0.8s,
-    translate .6s cubic-bezier(0.16, 1, 0.3, 1);
+  /* Width changes are animated by GSAP Flip (app/page.tsx), not CSS. */
+  transition: box-shadow 0.8s, translate .6s cubic-bezier(0.16, 1, 0.3, 1);
   pointer-events: none; /* Disabled until scroll completes */
 }
 
@@ -1091,7 +1091,7 @@ html[data-intro="reduced"] .hero > * {
   max-width: 90%;
 }
 
-/* Open state (click / Enter / Space) */
+/* Open state (hover intent, click, focus, Enter / Space; see app/page.tsx) */
 .spread-card.is-open {
   flex: 3.5; /* Expands smoothly and provides enough space */
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.08);
@@ -1107,7 +1107,7 @@ html[data-intro="reduced"] .hero > * {
   pointer-events: auto;
 }
 
-/* Hover is only a preview: lift + "View" cursor (desktop, fine pointer) */
+/* Closed card under the pointer (during hover intent): lift + "View" cursor */
 @media (hover: hover) and (pointer: fine) and (min-width: 1025px) {
   .spread-viewport.spread-done .spread-card:not(.is-open):hover {
     translate: 0 -8px;

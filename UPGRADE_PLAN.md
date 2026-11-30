@@ -193,3 +193,12 @@ After:
 - `app/layout.tsx` inline script sets `<html data-intro>` before paint (full / short / reduced), so there is no flash on repeat visits. CSS failsafes at 3.2s still reveal everything if the bundle never runs; an 8s JS escape covers a stalled timeline.
 - Click, key, wheel or touch skips the intro. Scroll animations now start after the intro finishes, so the hero's scrubbed exit captures settled values (before, it could capture mid-fade opacity).
 - The name is now the page's `<h1>` (it had none), with the plain text for screen readers.
+
+### Round 2, Step C: hover-to-expand project cards: done
+- **Desktop** (`(hover: hover) and (pointer: fine)`): a card opens after the pointer rests on it for 130ms; passing over a card does not open it. Moving to another card switches in **one GSAP Flip** (0.7s `expo.out`, real widths rather than scale so text never stretches, cards taken out of the flex flow while animating). Exactly one card is open on every frame (no collapse-then-open). The open card closes only when the pointer leaves the whole card row (the area covered by the cards, since the pinned viewport is full screen), after a 200ms grace; the gaps between cards don't count as leaving. Click pins a card (hover stops switching) until the pointer leaves the row.
+- **Cursor:** "View" on a closed card, "Explore" on the open one.
+- **Keyboard:** Tab focus opens the card and moves focus to Close; Enter/Space also open; Esc closes and returns focus to the card without re-opening it. Keyboard-opened cards are pinned so a resting mouse can't switch them.
+- **Touch:** tap opens, tap another switches, tap outside or Close closes.
+- Phase 1 fixes kept (logo, no clipping 1025–1920, one open at a time). The CSS `flex` transition is gone; Flip does it, with duration 0 for reduced motion.
+- `scripts/qa-cards.mjs` adds: hover intent, fast pass-over, a per-frame no-flicker check (always one open; widest card never below 1.5× the collapsed width), cursor labels, row-leave close, grace return, gaps, click pin, keyboard focus/Esc, and touch at 1280×800. All pass.
+- QA note: screenshots of the same build differ run to run by up to ~6% of pixels in a few mobile frames (scroll-reveal timing). Before re-taking the baseline in Step D, `scripts/shots.mjs` must freeze looping animations and wait out reveals, or the "pixel-identical" Phase 2 check is meaningless.

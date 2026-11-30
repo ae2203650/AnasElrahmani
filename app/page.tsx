@@ -1,14 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useCallback, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useCallback, useState } from "react";
 import Image from "next/image";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { Flip } from "gsap/Flip";
 import Lenis from "lenis";
 import ChatSection from "./components/ChatWidget";
 import { runIntro } from "./components/intro";
 
-gsap.registerPlugin(ScrollTrigger);
+gsap.registerPlugin(ScrollTrigger, Flip);
 
 declare global {
   interface Window {
@@ -136,6 +137,8 @@ export default function Portfolio() {
   /* Which project card is open (desktop). One at a time, opened by click / Enter / Space. */
   const [openCard, setOpenCard] = useState<string | null>(null);
   const lastOpenedRef = useRef<string | null>(null);
+  /* Lets the scroll setup (created once) close cards through the current handler. */
+  const closeCardsRef = useRef<() => void>(() => {});
 
   /* ---- CURSOR ---- */
   const initCursor = useCallback(() => {
@@ -284,7 +287,7 @@ export default function Portfolio() {
                 sv.classList.add("spread-done");
               } else if (self.progress < 0.60 && sv.classList.contains("spread-done")) {
                 sv.classList.remove("spread-done");
-                setOpenCard(null); // cards re-stack, so close any open one
+                closeCardsRef.current(); // cards re-stack, so close any open one
               }
             }
           },
@@ -458,14 +461,111 @@ export default function Portfolio() {
     };
   }, []);
 
-  /* ---- PROJECT CARDS: open/close, Esc, focus, inert ---- */
-  const toggleCard = useCallback((num: string) => {
-    setOpenCard(cur => (cur === num ? null : num));
+  /* ---- PROJECT CARDS ----
+     Desktop (hover + fine pointer): a card opens after the pointer rests on it
+     for HOVER_INTENT_MS; moving to another card switches the open card in one
+     Flip animation; the open card closes only when the pointer leaves the
+     whole card row, after ROW_LEAVE_GRACE_MS. Click pins a card open (hover
+     no longer switches) until the pointer leaves the row.
+     Keyboard: focusing a card (Tab) opens it, Enter/Space too, Esc closes.
+     Touch: tap opens / switches, tap outside or Close closes. */
+  const HOVER_INTENT_MS = 130;
+  const ROW_LEAVE_GRACE_MS = 200;
+  const openRef = useRef<string | null>(null);
+  const pinnedRef = useRef(false);
+  const keyboardOpenRef = useRef(false);
+  const suppressFocusOpenRef = useRef(false);
+  const intentTimer = useRef<number>(0);
+  const leaveTimer = useRef<number>(0);
+  const flipStateRef = useRef<Flip.FlipState | null>(null);
+  const flipRef = useRef<gsap.core.Timeline | null>(null);
+
+  const changeOpen = useCallback((num: string | null) => {
+    if (openRef.current === num) return;
+    const cards = spreadRef.current?.querySelectorAll<HTMLElement>(".spread-card");
+    // Capture the layout before React changes the classes; the layout effect
+    // below animates from here (works mid-animation too, so switching never
+    // passes through an all-collapsed state).
+    if (cards?.length) flipStateRef.current = Flip.getState(cards);
+    openRef.current = num;
+    if (!num) pinnedRef.current = false;
+    setOpenCard(num);
   }, []);
+
+  const clearTimers = () => {
+    window.clearTimeout(intentTimer.current);
+    window.clearTimeout(leaveTimer.current);
+  };
+  const canHover = () => window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+
+  const onCardPointerEnter = (num: string, e: React.PointerEvent) => {
+    if (e.pointerType === "touch" || !canHover() || pinnedRef.current) return;
+    window.clearTimeout(intentTimer.current);
+    intentTimer.current = window.setTimeout(() => changeOpen(num), HOVER_INTENT_MS);
+  };
+  const onCardPointerLeave = () => window.clearTimeout(intentTimer.current);
+
+  /* "Leaving the row" = leaving the area covered by the cards (the pinned
+     viewport is full screen, so its own pointerleave would never fire). */
+  const onRowPointerMove = (e: React.PointerEvent) => {
+    if (e.pointerType === "touch" || !openRef.current) return;
+    const cards = spreadRef.current?.querySelectorAll<HTMLElement>(".spread-card");
+    if (!cards?.length) return;
+    const first = cards[0].getBoundingClientRect();
+    const last = cards[cards.length - 1].getBoundingClientRect();
+    const pad = 12;
+    const inside = e.clientX >= first.left - pad && e.clientX <= last.right + pad &&
+      e.clientY >= first.top - pad && e.clientY <= first.bottom + pad;
+    if (inside) { window.clearTimeout(leaveTimer.current); leaveTimer.current = 0; }
+    else if (!leaveTimer.current) scheduleRowLeave();
+  };
+  const scheduleRowLeave = () => {
+    window.clearTimeout(intentTimer.current);
+    window.clearTimeout(leaveTimer.current);
+    leaveTimer.current = window.setTimeout(() => { leaveTimer.current = 0; changeOpen(null); }, ROW_LEAVE_GRACE_MS);
+  };
+  const onRowPointerLeave = (e: React.PointerEvent) => {
+    if (e.pointerType !== "touch" && openRef.current) scheduleRowLeave();
+  };
+  const onRowPointerEnter = () => { window.clearTimeout(leaveTimer.current); leaveTimer.current = 0; };
+
+  const onCardClick = (num: string, e: React.MouseEvent) => {
+    clearTimers();
+    leaveTimer.current = 0;
+    pinnedRef.current = true; // hover no longer switches until the pointer leaves the row
+    if (openRef.current === num) return;
+    keyboardOpenRef.current = e.detail === 0; // Enter / Space fire click with detail 0
+    changeOpen(num);
+  };
+  const onCardFocus = (num: string, e: React.FocusEvent<HTMLButtonElement>) => {
+    if (suppressFocusOpenRef.current) { suppressFocusOpenRef.current = false; return; }
+    if (!e.currentTarget.matches(":focus-visible")) return; // mouse focus: hover/click handle it
+    // Pinned, so a resting mouse can't switch away from the keyboard's card.
+    pinnedRef.current = true;
+    keyboardOpenRef.current = true;
+    changeOpen(num);
+  };
+  const closeCards = useCallback(() => { clearTimers(); changeOpen(null); }, [changeOpen]);
+
+  // Animate every open / switch / close as one Flip.
+  useLayoutEffect(() => {
+    const state = flipStateRef.current;
+    if (!state) return;
+    flipStateRef.current = null;
+    flipRef.current = Flip.from(state, {
+      duration: prefersReducedMotion() ? 0 : 0.7,
+      ease: "expo.out",
+      scale: false, // animate the real width, so text never stretches
+      // Cards are flex items (flex-basis 0), which ignore inline widths; take
+      // them out of the flex flow for the duration so the widths animate.
+      absolute: true,
+    });
+  }, [openCard]);
 
   useEffect(() => {
     // If focus is inside the panel that just closed, hand it back to that
-    // card's button. Check before applying `inert`, which would blur it.
+    // card's button (without re-opening it). Check before applying `inert`,
+    // which would blur it.
     const last = lastOpenedRef.current;
     const focusWasInClosedPanel =
       last && last !== openCard && document.activeElement?.closest(`#project-${last}`);
@@ -476,16 +576,32 @@ export default function Portfolio() {
     });
 
     if (focusWasInClosedPanel && !openCard) {
+      suppressFocusOpenRef.current = true;
       document.querySelector<HTMLElement>(`[aria-controls="project-${last}"]`)?.focus({ preventScroll: true });
     }
     if (!openCard) return;
 
     lastOpenedRef.current = openCard;
-    document.querySelector<HTMLElement>(`#project-${openCard} .card-close`)?.focus({ preventScroll: true });
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpenCard(null); };
+    // Only keyboard opens move focus; hover and mouse clicks leave it alone.
+    if (keyboardOpenRef.current) {
+      keyboardOpenRef.current = false;
+      document.querySelector<HTMLElement>(`#project-${openCard} .card-close`)?.focus({ preventScroll: true });
+    }
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") closeCards(); };
+    // Touch (and any click) outside the cards closes.
+    const onDown = (e: PointerEvent) => {
+      if (!(e.target instanceof Element) || !e.target.closest(".spread-card")) closeCards();
+    };
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [openCard]);
+    document.addEventListener("pointerdown", onDown);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onDown);
+    };
+  }, [openCard, closeCards]);
+
+  useEffect(() => { closeCardsRef.current = closeCards; }, [closeCards]);
+  useEffect(() => () => { clearTimers(); flipRef.current?.kill(); }, []);
 
   /* ---- MOUNT ---- */
   useEffect(() => {
@@ -646,11 +762,22 @@ export default function Portfolio() {
           </div>
           <div className="project-count">04 Projects</div>
         </div>
-        <div className="spread-viewport" ref={spreadRef}>
+        <div
+          className="spread-viewport"
+          ref={spreadRef}
+          onPointerEnter={onRowPointerEnter}
+          onPointerMove={onRowPointerMove}
+          onPointerLeave={onRowPointerLeave}
+        >
           {PROJECTS.map(p => {
             const isOpen = openCard === p.num;
             return (
-            <div className={`spread-card${isOpen ? " is-open" : ""}`} key={p.num}>
+            <div
+              className={`spread-card${isOpen ? " is-open" : ""}`}
+              key={p.num}
+              onPointerEnter={(e) => onCardPointerEnter(p.num, e)}
+              onPointerLeave={onCardPointerLeave}
+            >
               {/* MOBILE ONLY (ORIGINAL DESIGN) */}
               <div className="card-mobile-only">
                 <div className="card-bg-mobile" style={{ backgroundImage: `url(${p.image})` }} />
@@ -667,7 +794,7 @@ export default function Portfolio() {
 
               {/* DESKTOP ONLY (NEW EXPANDING DESIGN) */}
               <div className="card-desktop-only">
-                {/* Collapsed State: a real button, so click / Enter / Space open it */}
+                {/* Collapsed State: a real button (hover, click, focus, Enter / Space open it) */}
                 <button
                   type="button"
                   className="card-collapsed"
@@ -675,7 +802,8 @@ export default function Portfolio() {
                   aria-controls={`project-${p.num}`}
                   data-cursor="View"
                   tabIndex={isOpen ? -1 : 0}
-                  onClick={() => toggleCard(p.num)}
+                  onClick={(e) => onCardClick(p.num, e)}
+                  onFocus={(e) => onCardFocus(p.num, e)}
                 >
                   <span className="collapsed-num">{p.num}</span>
                   <span className="collapsed-content">
@@ -685,7 +813,7 @@ export default function Portfolio() {
                 </button>
 
                 {/* Expanded State */}
-                <div className="card-expanded" id={`project-${p.num}`} role="region" aria-label={p.title}>
+                <div className="card-expanded" id={`project-${p.num}`} role="region" aria-label={p.title} data-cursor="Explore">
                   <div className="expanded-left">
                     <div className="bg-num">{p.num}</div>
                     <div className="identity-sec">
@@ -719,7 +847,7 @@ export default function Portfolio() {
                         type="button"
                         className="card-close"
                         aria-label={`Close ${p.title}`}
-                        onClick={() => setOpenCard(null)}
+                        onClick={closeCards}
                       >
                         Close <span aria-hidden="true">✕</span>
                       </button>
